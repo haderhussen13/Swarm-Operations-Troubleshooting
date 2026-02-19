@@ -1,0 +1,146 @@
+Task 5.1 – Rolling Updates & Rollbacks 
+
+1. Zero-Downtime Rolling Update 
+
+Command: 
+
+ 
+docker service update   --image mybackend:v2   --update-parallelism 1   --update-delay 10s   backend_service 
+ 
+
+Explanation: 
+
+--update-parallelism 1 updates one replica at a time. 
+--update-delay 10s waits 10 seconds between updating replicas. 
+This ensures zero-downtime deployment. 
+
+2. Simulate Failed Deployment & Automatic Rollback 
+
+Command: 
+
+ 
+docker service update   --image mybackend:broken_version   --update-failure-action rollback   backend_service 
+ 
+
+Explanation: 
+
+If tasks fail during update, Swarm automatically rolls back to the previous working version. 
+
+3. Update Strategy Parameters Explanation 
+
+ 
+update-parallelism: Number of replicas updated at the same time. 
+update-delay: Time delay between updating replica batches. 
+update-failure-action: Action when update fails (pause | rollback | continue). 
+ 
+
+4. Manual Rollback to Previous Version 
+
+Command: 
+
+docker service rollback backend_service 
+
+Task 5.2 – Service Failure Scenarios 
+
+Scenario 1 – Replicas Running but Requests Failing 
+
+Investigation Commands: 
+
+ 
+docker service ps backend_service 
+docker service logs backend_service 
+docker inspect <task_id> 
+ 
+
+Check Healthy Replicas: 
+
+ 
+docker ps 
+docker inspect --format='{{.State.Health.Status}}' <container_id> 
+ 
+
+Inspect Logs for Specific Replica: 
+
+docker logs <container_id> 
+
+Force Restart Replica: 
+
+docker service update --force backend_service 
+
+Scenario 2 – Services Stuck in “Starting” State 
+
+Check Task Status: 
+
+ 
+docker service ps <service_name> 
+docker service logs <service_name> 
+ 
+
+Inspect Failure Reason: 
+
+docker inspect <task_id> 
+
+Common Reasons: 
+
+ 
+- Image pull failures 
+- Port conflicts 
+- Resource constraints (CPU/memory) 
+- Failed health checks 
+- Network misconfiguration 
+ 
+
+Task 5.3 – Swarm Cluster Management 
+
+1. Add / Remove Nodes 
+
+ 
+# On manager 
+docker swarm join-token worker 
+ 
+# On worker node 
+docker swarm join --token <token> <manager_ip>:2377 
+ 
+# Remove node 
+docker node rm <node_name> 
+ 
+
+2. Promote / Demote Manager Nodes 
+
+ 
+docker node promote <node_name> 
+docker node demote <node_name> 
+ 
+
+3. Drain Node for Maintenance 
+
+ 
+docker node update --availability drain <node_name> 
+docker node update --availability active <node_name> 
+ 
+
+4. Recover from Quorum Loss 
+
+docker swarm init --force-new-cluster 
+
+5. Backup & Restore Swarm State 
+
+ 
+# Backup 
+tar -czvf swarm-backup.tar.gz /var/lib/docker/swarm 
+ 
+# Restore 
+systemctl stop docker 
+tar -xzvf swarm-backup.tar.gz -C /var/lib/docker/swarm 
+systemctl start docker 
+ 
+
+6. Node Labeling & Constraints 
+
+ 
+docker node update --label-add region=us-east node1 
+ 
+docker service create   --constraint 'node.labels.region==us-east'   nginx 
+ 
+
+ 
